@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Solhöjdens Tvålmakeri - Mobil</title>
+    <style>
+        body {
+            margin: 0; padding: 0; background: #1a1a1a;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; overflow: hidden;
+            font-family: sans-serif;
+            /* Förhindrar "pull-to-refresh" på mobilen */
+            overscroll-behavior: none;
+        }
+
+        .canvas {
+            /* Behåller proportionerna 1440x1024 */
+            width: 1440px; height: 1024px; 
+            position: relative;
+            background-image: url('verkstad_bakgrund.jpg');
+            background-size: contain; background-repeat: no-repeat; background-position: center;
+            
+            /* MAGIN FÖR MOBIL: Skalar ner allt för att passa skärmen */
+            transform-origin: center center;
+        }
+
+        /* Responsiv skalning för iPhone/små skärmar */
+        @media (max-width: 1440px), (max-height: 1024px) {
+            .canvas {
+                transform: scale(min(calc(100vw / 1440), calc(100vh / 1024)));
+            }
+        }
+
+        /* HEMSKÄRM */
+        #intro-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('Hemskärm.png');
+            background-size: contain; background-repeat: no-repeat; background-position: center;
+            z-index: 2000; transition: opacity 0.5s; cursor: pointer;
+        }
+        #intro-screen.hidden { opacity: 0; pointer-events: none; }
+
+        /* KNAPPAR (Gjorda större för fingrar) */
+        #exit-btn {
+            position: absolute; top: 40px; left: 40px; z-index: 2500;
+            padding: 20px 40px; background: rgba(0,0,0,0.6); color: white;
+            border: 2px solid white; cursor: pointer; border-radius: 12px;
+            font-size: 24px; /* Större text för mobil */
+        }
+
+        .layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: contain; pointer-events: none;
+            transition: opacity 0.15s;
+        }
+
+        .active-img { opacity: 0; }
+        
+        /* HOVER för Desktop OCH TOUCH för Mobil */
+        .item-group:hover .active-img,
+        .item-group:active .active-img { opacity: 1; }
+
+        .hitbox { 
+            position: absolute; cursor: pointer; pointer-events: auto; z-index: 100;
+            -webkit-tap-highlight-color: transparent; /* Tar bort blå blixt vid klick på iPhone */
+        }
+        
+        /* Hitbox-positioner (samma som förr) */
+        .box-tavla    { top: 180px; left: 840px; width: 140px; height: 160px; }
+        .box-flaskor  { top: 410px; left: 190px; width: 170px; height: 130px; }
+        .box-kastrull { top: 440px; left: 935px; width: 170px; height: 110px; }
+        .box-stempel  { top: 300px; left: 515px; width: 150px; height: 280px; }
+        .box-bok      { top: 480px; left: 770px; width: 100px; height: 80px; }
+
+        /* SPELET (Anpassat för mobilskärm) */
+        #game-overlay {
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #4a3f35; z-index: 3000; justify-content: center; align-items: center;
+        }
+        #soap-display { height: 80vh; transition: transform 0.05s; }
+        .stamp-active { transform: scale(0.95) translateY(20px); }
+        .close-btn { position: absolute; top: 40px; right: 40px; background: #000; color: white; padding: 20px 40px; border: 2px solid white; border-radius: 12px; font-size: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="canvas">
+        <div id="intro-screen" onclick="enterWorkshop()"></div>
+        <button id="exit-btn" onclick="exitWorkshop()">← GÅ UT</button>
+        
+        <img src="Gardiner.png" class="layer" style="opacity: 1;">
+
+        <div class="item-group">
+            <div class="hitbox box-tavla"></div>
+            <img src="Tavla01.png" class="layer stilla-img">
+            <img src="Tavla02_active.png" class="layer active-img">
+        </div>
+
+        <div class="item-group">
+            <div class="hitbox box-flaskor"></div>
+            <img src="Glasflaskor01.png" class="layer stilla-img">
+            <img src="Glasburkar02_active.png" class="layer active-img">
+        </div>
+
+        <div class="item-group">
+            <div class="hitbox box-kastrull"></div>
+            <img src="kastrull01.png" class="layer stilla-img">
+            <img src="Kastrull02_active.png" class="layer active-img">
+        </div>
+        
+        <div class="item-group">
+            <div class="hitbox box-stempel" onclick="openGame()"></div>
+            <img src="Stämpel01.png" class="layer stilla-img">
+            <img src="Stämpel02_active.png" class="layer active-img">
+        </div>
+
+        <div class="item-group">
+            <div class="hitbox box-bok"></div>
+            <img src="bok01_png.png" class="layer stilla-img">
+            <img src="Bok02_active.png" class="layer active-img">
+        </div>
+
+        <div id="game-overlay" onclick="mobileStamp()">
+            <button class="close-btn" onclick="closeGame(event)">STÄNG</button>
+            <img id="soap-display" src="tv_01.png">
+            <p style="position:absolute; bottom:20px; color:white; font-size:18px;">Tryck på tvålen för att stämpla!</p>
+        </div>
+    </div>
+
+    <audio id="stampel-sound" src="stampel.wav"></audio>
+
+    <script>
+        function enterWorkshop() { document.getElementById('intro-screen').classList.add('hidden'); }
+        function exitWorkshop() { document.getElementById('intro-screen').classList.remove('hidden'); }
+        function openGame() { document.getElementById('game-overlay').style.display = 'flex'; }
+        
+        function closeGame(e) { 
+            e.stopPropagation(); // Hindrar stämpling när man trycker stäng
+            document.getElementById('game-overlay').style.display = 'none'; 
+        }
+
+        // Stämpling för mobil (vid touch)
+        function mobileStamp() {
+            const s = document.getElementById('stampel-sound');
+            const img = document.getElementById('soap-display');
+            if (document.getElementById('game-overlay').style.display === 'flex') {
+                s.currentTime = 0; s.play();
+                img.src = 'tv_02.png';
+                img.classList.add('stamp-active');
+                setTimeout(() => img.classList.remove('stamp-active'), 80);
+                setTimeout(() => img.src = 'tv_01.png', 300);
+            }
+        }
+
+        // Behåll keyboard för desktop-testning
+        window.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') closeGame(event);
+            if (event.code === 'Space') mobileStamp();
+        });
+    </script>
+</body>
+</html>
